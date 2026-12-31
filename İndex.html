@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Borç Takip (Bulut)</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, sans-serif; }
+    body { margin: 0; background: #f4f6f8; color: #1f2937; padding: 16px; }
+    .container { max-width: 600px; margin: 0 auto; background: #fff; padding: 18px; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.08); }
+    h1 { margin: 0 0 6px; font-size: 20px; text-align: center; }
+    .status { text-align: center; font-size: 12px; color: #16a34a; margin-bottom: 14px; font-weight: 600; }
+    .status.error { color: #dc2626; }
+    .summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 16px; }
+    .card { padding: 10px; border-radius: 8px; background: #f9fafb; text-align: center; border: 1px solid #e5e7eb; }
+    .card span { display: block; font-size: 11px; color: #6b7280; }
+    .card strong { font-size: 14px; }
+    .debt strong { color: #dc2626; }
+    .credit strong { color: #16a34a; }
+    .net strong { color: #2563eb; }
+    .form { display: grid; grid-template-columns: 1fr; gap: 10px; margin-bottom: 16px; }
+    input, select, button { padding: 12px; border-radius: 8px; border: 1px solid #d1d5db; font-size: 15px; width: 100%; background: #fff; }
+    button[type="submit"] { background: #2563eb; color: #fff; border: none; font-weight: bold; cursor: pointer; }
+    .btn-secondary { background: #f3f4f6; color: #373737; border: 1px solid #d1d5db; font-weight: 600; cursor: pointer; padding: 10px; font-size: 14px; margin-bottom: 12px; }
+    .cat-manager { background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 10px; padding: 12px; margin-bottom: 16px; display: none; }
+    .cat-manager.open { display: block; }
+    .cat-add-row { display: flex; gap: 8px; margin-bottom: 10px; }
+    .cat-add-row input { padding: 9px 10px; font-size: 14px; }
+    .cat-add-row button { width: auto; padding: 9px 14px; background: #16a34a; color: #fff; border: none; font-weight: bold; cursor: pointer; white-space: nowrap; }
+    .cat-list { display: flex; flex-direction: column; gap: 6px; }
+    .cat-item { display: flex; justify-content: space-between; align-items: center; background: #fff; padding: 8px 10px; border: 1px solid #e5e7eb; border-radius: 8px; font-size: 14px; }
+    .cat-item-actions { display: flex; gap: 6px; }
+    .cat-item-actions button { width: auto; padding: 5px 9px; font-size: 12px; cursor: pointer; }
+    .filter-bar { display: flex; gap: 8px; margin-bottom: 12px; }
+    .filter-bar select { padding: 9px 10px; font-size: 14px; background: #f9fafb; }
+    .item { display: flex; justify-content: space-between; align-items: center; padding: 10px; border: 1px solid #e5e7eb; border-radius: 8px; margin-bottom: 8px; gap: 8px; flex-wrap: wrap; }
+    .item.paid { opacity: 0.5; text-decoration: line-through; background: #f3f4f6; }
+    .badge { display: inline-block; font-size: 11px; padding: 2px 7px; border-radius: 999px; background: #e0e7ff; color: #3730a3; font-weight: 600; margin-left: 6px; vertical-align: middle; }
+    .actions { display: flex; gap: 6px; align-items: center; }
+    .actions button { width: auto; padding: 6px 10px; font-size: 12px; cursor: pointer; }
+    .del { color: #dc2626; border-color: #fecaca; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Borç Takip</h1>
+    <div id="status" class="status">☁️ Buluta bağlanılıyor...</div>
+
+    <div class="summary">
+      <div class="card debt"><span>Borç</span><strong id="totalDebt">0,00 ₺</strong></div>
+      <div class="card credit"><span>Alacak</span><strong id="totalCredit">0,00 ₺</strong></div>
+      <div class="card net"><span>Net</span><strong id="netBalance">0,00 ₺</strong></div>
+    </div>
+
+    <button type="button" class="btn-secondary" onclick="toggleCatManager()">⚙️ Kategorileri Yönet (Ekle / Düzenle / Sil)</button>
+
+    <div id="catManager" class="cat-manager">
+      <div class="cat-add-row">
+        <input type="text" id="newCatName" placeholder="Yeni kategori adı..." />
+        <button type="button" onclick="addCategory()">Ekle</button>
+      </div>
+      <div id="catList" class="cat-list"></div>
+    </div>
+
+    <form id="debtForm" class="form">
+      <input type="text" id="person" placeholder="Kişi / Kurum adı" required />
+      <input type="number" id="amount" placeholder="Tutar (TL)" step="0.01" required />
+      <select id="category"></select>
+      <select id="type">
+        <option value="debt">Borç (Ödeyeceğim)</option>
+        <option value="credit">Alacak (Alacağım)</option>
+      </select>
+      <input type="date" id="dueDate" />
+      <input type="text" id="note" placeholder="Açıklama (isteğe bağlı)" />
+      <button type="submit">Kayıt Ekle</button>
+    </form>
+
+    <div class="filter-bar">
+      <select id="filterCategory" onchange="render()"></select>
+    </div>
+
+    <div id="list"></div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-app.js";
+    import {
+      getFirestore, collection, doc, addDoc, updateDoc, deleteDoc, onSnapshot, setDoc, query, orderBy
+    } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyAipiygLMwVERSFwbkmeFDVT9B0pkbUc6Q",
+      authDomain: "borctakp.firebaseapp.com",
+      projectId: "borctakp",
+      storageBucket: "borctakp.firebasestorage.app",
+      messagingSenderId: "926131142049",
+      appId: "1:926131142049:web:b4d006138f7edf2e145fe0",
+      measurementId: "G-Q5VQ9BBC27"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const statusEl = document.getElementById("status");
+
+    const DEFAULT_CATS = ["Market", "Manav", "Fatura", "Kira", "Akaryakıt", "Yem / Tarım", "Diğer"];
+    let items = [];
+    let categories = [...DEFAULT_CATS];
+
+    const fmt = n => Number(n || 0).toLocaleString("tr-TR", { minimumFractionDigits: 2 }) + " ₺";
+
+    const catDocRef = doc(db, "ayarlar", "kategoriler");
+    const recordsCol = collection(db, "kayitlar");
+
+    onSnapshot(catDocRef, (snap) => {
+      if (snap.exists() && Array.isArray(snap.data().liste)) {
+        categories = snap.data().liste;
+      } else {
+        setDoc(catDocRef, { liste: DEFAULT_CATS });
+      }
+      renderCategories();
+      render();
+    }, (err) => {
+      statusEl.textContent = "⚠️ Veritabanı hatası: Firestore'u Test Mode'da açtığından emin ol.";
+      statusEl.className = "status error";
+      console.error(err);
+    });
+
+    onSnapshot(query(recordsCol, orderBy("createdAt", "desc")), (snap) => {
+      items = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      statusEl.textContent = "🟢 Bulut bağlı — Tüm veriler otomatik eşitleniyor";
+      statusEl.className = "status";
+      render();
+    }, (err) => {
+      statusEl.textContent = "⚠️ Bağlantı hatası: Firestore veritabanı henüz oluşturulmamış olabilir.";
+      statusEl.className = "status error";
+      console.error(err);
+    });
+
+    window.toggleCatManager = () => {
+      document.getElementById("catManager").classList.toggle("open");
+    };
+
+    window.addCategory = async () => {
+      const input = document.getElementById("newCatName");
+      const name = input.value.trim();
+      if (!name) return;
+      if (categories.includes(name)) {
+        alert("Bu kategori zaten var.");
+        return;
+      }
+      categories.push(name);
+      input.value = "";
+      await setDoc(catDocRef, { liste: categories });
+    };
+
+    window.editCategory = async (index) => {
+      const oldName = categories[index];
+      const newName = prompt("Kategori adını düzenle:", oldName);
+      if (newName === null) return;
+      const trimmed = newName.trim();
+      if (!trimmed || trimmed === oldName) return;
+      if (categories.includes(trimmed)) {
+        alert("Bu isimde başka bir kategori zaten var.");
+        return;
+      }
+      categories[index] = trimmed;
+      await setDoc(catDocRef, { liste: categories });
+      const updates = items.filter(x => x.category === oldName).map(x => updateDoc(doc(db, "kayitlar", x.id), { category: trimmed }));
+      await Promise.all(updates);
+    };
+
+    window.deleteCategory = async (index) => {
+      const name = categories[index];
+      if (!confirm(`"${name}" kategorisini silmek istediğine emin misin? Bu kategorideki kayıtlar "Diğer" olarak işaretlenir.`)) return;
+      categories.splice(index, 1);
+      if (!categories.length) categories.push("Diğer");
+      await setDoc(catDocRef, { liste: categories });
+      const updates = items.filter(x => x.category === name).map(x => updateDoc(doc(db, "kayitlar", x.id), { category: "Diğer" }));
+      await Promise.all(updates);
+    };
+
+    window.renderCategories = () => {
+      const catSelect = document.getElementById("category");
+      const filterSelect = document.getElementById("filterCategory");
+      const catList = document.getElementById("catList");
+
+      const currentFilter = filterSelect.value || "Tümü";
+      const currentCat = catSelect.value;
+
+      catSelect.innerHTML = categories.map(c => `<option value="${c}">${c}</option>`).join("");
+      if (categories.includes(currentCat)) catSelect.value = currentCat;
+
+      filterSelect.innerHTML = `<option value="Tümü">Tüm Kategoriler</option>` +
+        categories.map(c => `<option value="${c}">${c}</option>`).join("");
+      filterSelect.value = (currentFilter === "Tümü" || categories.includes(currentFilter)) ? currentFilter : "Tümü";
+
+      catList.innerHTML = categories.map((c, idx) => `
+        <div class="cat-item">
+          <span>${c}</span>
+          <div class="cat-item-actions">
+            <button type="button" onclick="editCategory(${idx})">Düzenle</button>
+            <button type="button" class="del" onclick="deleteCategory(${idx})">Sil</button>
+          </div>
+        </div>
+      `).join("");
+    };
+
+    window.render = () => {
+      const list = document.getElementById("list");
+      const filter = document.getElementById("filterCategory").value;
+      list.innerHTML = "";
+      let d = 0, c = 0;
+
+      const filtered = filter === "Tümü" ? items : items.filter(x => (x.category || "Diğer") === filter);
+
+      filtered.forEach(x => {
+        if (!x.paid) { x.type === "debt" ? d += Number(x.amount) : c += Number(x.amount); }
+        const div = document.createElement("div");
+        div.className = "item" + (x.paid ? " paid" : "");
+        const cat = x.category || "Diğer";
+        div.innerHTML = `<div><strong>${x.person}</strong><span class="badge">${cat}</span><br><small>${x.dueDate || ""} ${x.note || ""}</small></div>
+          <div class="actions">
+            <strong style="color:${x.type==='debt'?'#dc2626':'#16a34a'}">${x.type==='debt'?'-':'+'}${fmt(x.amount)}</strong>
+            <button onclick="toggle('${x.id}', ${!!x.paid})">${x.paid?'Geri Al':'Ödendi'}</button>
+            <button class="del" onclick="del('${x.id}')">Sil</button>
+          </div>`;
+        list.appendChild(div);
+      });
+      document.getElementById("totalDebt").textContent = fmt(d);
+      document.getElementById("totalCredit").textContent = fmt(c);
+      document.getElementById("netBalance").textContent = fmt(c - d);
+    };
+
+    window.toggle = async (id, currentPaid) => {
+      await updateDoc(doc(db, "kayitlar", id), { paid: !currentPaid });
+    };
+
+    window.del = async (id) => {
+      await deleteDoc(doc(db, "kayitlar", id));
+    };
+
+    document.getElementById("debtForm").onsubmit = async (e) => {
+      e.preventDefault();
+      await addDoc(recordsCol, {
+        person: document.getElementById("person").value.trim(),
+        amount: parseFloat(document.getElementById("amount").value),
+        category: document.getElementById("category").value,
+        type: document.getElementById("type").value,
+        dueDate: document.getElementById("dueDate").value,
+        note: document.getElementById("note").value.trim(),
+        paid: false,
+        createdAt: Date.now()
+      });
+      e.target.reset();
+    };
+
+    renderCategories();
+    render();
+  </script>
+</body>
+</html>
