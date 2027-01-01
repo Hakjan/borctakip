@@ -6,8 +6,8 @@
   <title>Borç Takip (Bulut)</title>
   <style>
     * { box-sizing: border-box; font-family: system-ui, sans-serif; }
-    body { margin: 0; background: #f4f6f8; color: #1f2937; padding: 16px; }
-    .container { max-width: 600px; margin: 0 auto; background: #fff; padding: 18px; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.08); }
+    body { margin: 0; background: #f4f6f8; color: #1f2937; padding: 12px; }
+    .container { max-width: 650px; margin: 0 auto; background: #fff; padding: 16px; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.08); }
     h1 { margin: 0 0 6px; font-size: 20px; text-align: center; }
     .status { text-align: center; font-size: 12px; color: #16a34a; margin-bottom: 14px; font-weight: 600; }
     .status.error { color: #dc2626; }
@@ -19,7 +19,7 @@
     .credit strong { color: #16a34a; }
     .net strong { color: #2563eb; }
     .form { display: grid; grid-template-columns: 1fr; gap: 10px; margin-bottom: 16px; }
-    input, select, button { padding: 12px; border-radius: 8px; border: 1px solid #d1d5db; font-size: 15px; width: 100%; background: #fff; }
+    input, select, button { padding: 11px; border-radius: 8px; border: 1px solid #d1d5db; font-size: 15px; width: 100%; background: #fff; }
     button[type="submit"] { background: #2563eb; color: #fff; border: none; font-weight: bold; cursor: pointer; }
     .btn-secondary { background: #f3f4f6; color: #373737; border: 1px solid #d1d5db; font-weight: 600; cursor: pointer; padding: 10px; font-size: 14px; margin-bottom: 12px; }
     .cat-manager { background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 10px; padding: 12px; margin-bottom: 16px; display: none; }
@@ -31,14 +31,32 @@
     .cat-item { display: flex; justify-content: space-between; align-items: center; background: #fff; padding: 8px 10px; border: 1px solid #e5e7eb; border-radius: 8px; font-size: 14px; }
     .cat-item-actions { display: flex; gap: 6px; }
     .cat-item-actions button { width: auto; padding: 5px 9px; font-size: 12px; cursor: pointer; }
-    .filter-bar { display: flex; gap: 8px; margin-bottom: 12px; }
-    .filter-bar select { padding: 9px 10px; font-size: 14px; background: #f9fafb; }
-    .item { display: flex; justify-content: space-between; align-items: center; padding: 10px; border: 1px solid #e5e7eb; border-radius: 8px; margin-bottom: 8px; gap: 8px; flex-wrap: wrap; }
-    .item.paid { opacity: 0.5; text-decoration: line-through; background: #f3f4f6; }
-    .badge { display: inline-block; font-size: 11px; padding: 2px 7px; border-radius: 999px; background: #e0e7ff; color: #3730a3; font-weight: 600; margin-left: 6px; vertical-align: middle; }
-    .actions { display: flex; gap: 6px; align-items: center; }
-    .actions button { width: auto; padding: 6px 10px; font-size: 12px; cursor: pointer; }
+
+    /* Katlanır kategori sekmesi */
+    .cat-group { border: 1px solid #e5e7eb; border-radius: 10px; margin-bottom: 10px; overflow: hidden; background: #fff; }
+    .cat-header { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; background: #f9fafb; cursor: pointer; user-select: none; font-weight: 600; }
+    .cat-header:active { background: #f3f4f6; }
+    .cat-header-left { display: flex; align-items: center; gap: 8px; font-size: 15px; }
+    .cat-count { font-size: 11px; background: #e0e7ff; color: #3730a3; padding: 2px 7px; border-radius: 999px; }
+    .cat-header-right { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+    .arrow { font-size: 12px; color: #6b7280; transition: transform 0.2s; }
+    .cat-group.open .arrow { transform: rotate(90deg); }
+    .cat-body { display: none; overflow-x: auto; border-top: 1px solid #e5e7eb; }
+    .cat-group.open .cat-body { display: block; }
+
+    /* Tablo görünümü */
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 9px 8px; text-align: left; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
+    th { background: #f8fafc; color: #475569; font-weight: 600; font-size: 12px; white-space: nowrap; }
+    tr.paid td { opacity: 0.5; text-decoration: line-through; background: #f9fafb; }
+    .amt { font-weight: 700; white-space: nowrap; text-align: right; }
+    .debt-txt { color: #dc2626; }
+    .credit-txt { color: #16a34a; }
+    .dt { font-size: 11px; color: #6b7280; white-space: nowrap; }
+    .tbl-actions { display: flex; gap: 4px; justify-content: flex-end; }
+    .tbl-actions button { width: auto; padding: 4px 7px; font-size: 11px; cursor: pointer; border-radius: 6px; }
     .del { color: #dc2626; border-color: #fecaca; }
+    .empty { text-align: center; color: #9ca3af; font-size: 13px; padding: 16px; }
   </style>
 </head>
 <body>
@@ -47,16 +65,16 @@
     <div id="status" class="status">☁️ Buluta bağlanılıyor...</div>
 
     <div class="summary">
-      <div class="card debt"><span>Borç</span><strong id="totalDebt">0,00 ₺</strong></div>
-      <div class="card credit"><span>Alacak</span><strong id="totalCredit">0,00 ₺</strong></div>
-      <div class="card net"><span>Net</span><strong id="netBalance">0,00 ₺</strong></div>
+      <div class="card debt"><span>Toplam Borç</span><strong id="totalDebt">0,00 ₺</strong></div>
+      <div class="card credit"><span>Toplam Alacak</span><strong id="totalCredit">0,00 ₺</strong></div>
+      <div class="card net"><span>Net Durum</span><strong id="netBalance">0,00 ₺</strong></div>
     </div>
 
     <button type="button" class="btn-secondary" onclick="toggleCatManager()">⚙️ Kategorileri Yönet (Ekle / Düzenle / Sil)</button>
 
     <div id="catManager" class="cat-manager">
       <div class="cat-add-row">
-        <input type="text" id="newCatName" placeholder="Yeni kategori adı..." />
+        <input type="text" id="newCatName" placeholder="Yeni kategori adı (ör: Ekmek)..." />
         <button type="button" onclick="addCategory()">Ekle</button>
       </div>
       <div id="catList" class="cat-list"></div>
@@ -70,16 +88,11 @@
         <option value="debt">Borç (Ödeyeceğim)</option>
         <option value="credit">Alacak (Alacağım)</option>
       </select>
-      <input type="date" id="dueDate" />
       <input type="text" id="note" placeholder="Açıklama (isteğe bağlı)" />
-      <button type="submit">Kayıt Ekle</button>
+      <button type="submit">Kayıt Ekle (Tarih/Saat Otomatik)</button>
     </form>
 
-    <div class="filter-bar">
-      <select id="filterCategory" onchange="render()"></select>
-    </div>
-
-    <div id="list"></div>
+    <div id="groupsContainer"></div>
   </div>
 
   <script type="module">
@@ -102,11 +115,19 @@
     const db = getFirestore(app);
     const statusEl = document.getElementById("status");
 
-    const DEFAULT_CATS = ["Market", "Manav", "Fatura", "Kira", "Akaryakıt", "Yem / Tarım", "Diğer"];
+    const DEFAULT_CATS = ["Ekmek", "Market", "Manav", "Fatura", "Kira", "Akaryakıt", "Yem / Tarım", "Diğer"];
     let items = [];
     let categories = [...DEFAULT_CATS];
+    let openGroups = new Set(); // Açık olan kategori sekmelerini hatırlar
 
     const fmt = n => Number(n || 0).toLocaleString("tr-TR", { minimumFractionDigits: 2 }) + " ₺";
+    const fmtDateTime = (ts) => {
+      if (!ts) return "-";
+      const d = new Date(ts);
+      const date = d.toLocaleDateString("tr-TR");
+      const time = d.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+      return `${date}<br>${time}`;
+    };
 
     const catDocRef = doc(db, "ayarlar", "kategoriler");
     const recordsCol = collection(db, "kayitlar");
@@ -138,6 +159,15 @@
 
     window.toggleCatManager = () => {
       document.getElementById("catManager").classList.toggle("open");
+    };
+
+    window.toggleGroup = (catName) => {
+      if (openGroups.has(catName)) {
+        openGroups.delete(catName);
+      } else {
+        openGroups.add(catName);
+      }
+      render();
     };
 
     window.addCategory = async () => {
@@ -181,18 +211,11 @@
 
     window.renderCategories = () => {
       const catSelect = document.getElementById("category");
-      const filterSelect = document.getElementById("filterCategory");
       const catList = document.getElementById("catList");
-
-      const currentFilter = filterSelect.value || "Tümü";
       const currentCat = catSelect.value;
 
       catSelect.innerHTML = categories.map(c => `<option value="${c}">${c}</option>`).join("");
       if (categories.includes(currentCat)) catSelect.value = currentCat;
-
-      filterSelect.innerHTML = `<option value="Tümü">Tüm Kategoriler</option>` +
-        categories.map(c => `<option value="${c}">${c}</option>`).join("");
-      filterSelect.value = (currentFilter === "Tümü" || categories.includes(currentFilter)) ? currentFilter : "Tümü";
 
       catList.innerHTML = categories.map((c, idx) => `
         <div class="cat-item">
@@ -206,29 +229,99 @@
     };
 
     window.render = () => {
-      const list = document.getElementById("list");
-      const filter = document.getElementById("filterCategory").value;
-      list.innerHTML = "";
-      let d = 0, c = 0;
+      const container = document.getElementById("groupsContainer");
+      container.innerHTML = "";
+      let totalD = 0, totalC = 0;
 
-      const filtered = filter === "Tümü" ? items : items.filter(x => (x.category || "Diğer") === filter);
-
-      filtered.forEach(x => {
-        if (!x.paid) { x.type === "debt" ? d += Number(x.amount) : c += Number(x.amount); }
-        const div = document.createElement("div");
-        div.className = "item" + (x.paid ? " paid" : "");
-        const cat = x.category || "Diğer";
-        div.innerHTML = `<div><strong>${x.person}</strong><span class="badge">${cat}</span><br><small>${x.dueDate || ""} ${x.note || ""}</small></div>
-          <div class="actions">
-            <strong style="color:${x.type==='debt'?'#dc2626':'#16a34a'}">${x.type==='debt'?'-':'+'}${fmt(x.amount)}</strong>
-            <button onclick="toggle('${x.id}', ${!!x.paid})">${x.paid?'Geri Al':'Ödendi'}</button>
-            <button class="del" onclick="del('${x.id}')">Sil</button>
-          </div>`;
-        list.appendChild(div);
+      // Genel toplamları hesapla
+      items.forEach(x => {
+        if (!x.paid) {
+          x.type === "debt" ? totalD += Number(x.amount) : totalC += Number(x.amount);
+        }
       });
-      document.getElementById("totalDebt").textContent = fmt(d);
-      document.getElementById("totalCredit").textContent = fmt(c);
-      document.getElementById("netBalance").textContent = fmt(c - d);
+
+      document.getElementById("totalDebt").textContent = fmt(totalD);
+      document.getElementById("totalCredit").textContent = fmt(totalC);
+      document.getElementById("netBalance").textContent = fmt(totalC - totalD);
+
+      if (!items.length) {
+        container.innerHTML = `<div class="empty">Henüz kayıt eklenmedi.</div>`;
+        return;
+      }
+
+      // Kayıtları kategoriye göre grupla
+      const grouped = {};
+      items.forEach(x => {
+        const cat = x.category || "Diğer";
+        if (!grouped[cat]) grouped[cat] = [];
+        grouped[cat].push(x);
+      });
+
+      // Her kategori için tek bir açılır-kapanır sekme oluştur
+      Object.keys(grouped).forEach(cat => {
+        const list = grouped[cat];
+        let catD = 0, catC = 0;
+        list.forEach(x => {
+          if (!x.paid) {
+            x.type === "debt" ? catD += Number(x.amount) : catC += Number(x.amount);
+          }
+        });
+        const net = catC - catD;
+        const isOpen = openGroups.has(cat);
+
+        const groupDiv = document.createElement("div");
+        groupDiv.className = "cat-group" + (isOpen ? " open" : "");
+
+        const rows = list.map(x => `
+          <tr class="${x.paid ? "paid" : ""}">
+            <td>
+              <strong>${x.person}</strong>
+              ${x.note ? `<br><small style="color:#6b7280">${x.note}</small>` : ""}
+            </td>
+            <td class="dt">${x.dateTime || fmtDateTime(x.createdAt)}</td>
+            <td class="amt ${x.type === "debt" ? "debt-txt" : "credit-txt"}">
+              ${x.type === "debt" ? "-" : "+"}${fmt(x.amount)}
+            </td>
+            <td>
+              <div class="tbl-actions">
+                <button onclick="toggle('${x.id}', ${!!x.paid})">${x.paid ? "Geri" : "Öde"}</button>
+                <button class="del" onclick="del('${x.id}')">Sil</button>
+              </div>
+            </td>
+          </tr>
+        `).join("");
+
+        groupDiv.innerHTML = `
+          <div class="cat-header" onclick="toggleGroup('${cat.replace(/'/g, "\\'")}')">
+            <div class="cat-header-left">
+              <span class="arrow">▶</span>
+              <span>${cat}</span>
+              <span class="cat-count">${list.length}</span>
+            </div>
+            <div class="cat-header-right">
+              <span class="${net < 0 ? "debt-txt" : (net > 0 ? "credit-txt" : "")}" style="font-weight:700">
+                ${net > 0 ? "+" : ""}${fmt(net)}
+              </span>
+            </div>
+          </div>
+          <div class="cat-body">
+            <table>
+              <thead>
+                <tr>
+                  <th>Kişi / Not</th>
+                  <th>Tarih</th>
+                  <th style="text-align:right">Tutar</th>
+                  <th style="text-align:right">İşlem</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${rows}
+              </tbody>
+            </table>
+          </div>
+        `;
+        container.appendChild(groupDiv);
+      });
     };
 
     window.toggle = async (id, currentPaid) => {
@@ -236,20 +329,23 @@
     };
 
     window.del = async (id) => {
+      if (!confirm("Bu kaydı silmek istediğine emin misin?")) return;
       await deleteDoc(doc(db, "kayitlar", id));
     };
 
     document.getElementById("debtForm").onsubmit = async (e) => {
       e.preventDefault();
+      const now = new Date();
+      const dateTime = now.toLocaleDateString("tr-TR") + "<br>" + now.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
       await addDoc(recordsCol, {
         person: document.getElementById("person").value.trim(),
         amount: parseFloat(document.getElementById("amount").value),
         category: document.getElementById("category").value,
         type: document.getElementById("type").value,
-        dueDate: document.getElementById("dueDate").value,
         note: document.getElementById("note").value.trim(),
+        dateTime: dateTime,
         paid: false,
-        createdAt: Date.now()
+        createdAt: now.getTime()
       });
       e.target.reset();
     };
